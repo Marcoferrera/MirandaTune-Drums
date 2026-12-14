@@ -18,12 +18,15 @@ jobs:
         with:
           gradle-version: '8.11.1'
       - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
       - run: sdkmanager "platforms;android-35" "ndk;27.2.12479018" "cmake;3.22.1"
-      - run: gradle assembleDebug bundleRelease lintDebug --console=plain
+      - run: gradle assembleDebug assembleRelease bundleRelease lintDebug --console=plain
       - uses: actions/upload-artifact@v4
         with:
           name: MirandaTune-Drums
           path: |
             build/outputs/apk/debug/*.apk
+            build/outputs/apk/release/*.apk
             build/outputs/bundle/release/*.aab
             build/reports/lint-results-debug.html
