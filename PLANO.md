@@ -19,3 +19,6 @@ O app Flutter combinava uma entrada comum, menus, uma ponte FFI e uma biblioteca
 - Tocar dez vezes cada corda isolada incluindo o Si grave do baixo. Comparar com referência externa e anotar acerto, erros de oitava, leituras ausentes e tempo até a primeira leitura. Conferir se verde corresponde ao limite e se o indicador volta para espera após silêncio.
 - Em cada peça fazer dez batidas espaçadas, depois rápidas. Medir com referência independente, mudar o alvo mantendo o som e verificar se a leitura permanece estável. Testar ruído de sala e ressonância próxima.
 - Registrar modelo, versão Android, erro absoluto, mediana e percentil 95 dos tempos. Priorizar correções para falsos verdes, áudio preso e leituras com origem duvidosa. Não prometer 100% de acerto a partir de sinais sintéticos.
+
+## Versão 1.0.1
+Proposta B aprovada para a marca. Ícone adaptativo, arte de abertura e banner em azul e verde-menta. Sem alterações no algoritmo de áudio ou no layout da tela de afinação.

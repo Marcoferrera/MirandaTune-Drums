@@ -37,7 +37,7 @@ public final class MainActivity extends Activity {
     }
     void changed(){reset();start();}
     void info(){
-        new AlertDialog.Builder(this).setTitle("MirandaTune Drums · 1.0")
+        new AlertDialog.Builder(this).setTitle("MirandaTune Drums · 1.0.1")
             .setMessage("Afinador offline de código aberto.\n\nO microfone é usado apenas para medir o som em memória. Nenhum áudio é salvo ou enviado. As preferências ficam no aparelho.\n\n"+help()+"\n\n© 2026 Marcos Aurelio Ferreira Miranda · MIT")
             .setPositiveButton("Fechar",null).show();
     }
