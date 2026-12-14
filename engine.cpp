@@ -1,6 +1,5 @@
 #include <atomic>
 static std::atomic<float> bins[128]{};
-#include <string>
 #include <vector>
 #include <cmath>
 #include <complex>
@@ -8,13 +7,7 @@ static std::atomic<float> bins[128]{};
 
 constexpr double kPi = 3.14159265358979323846;
 
-#if defined(_WIN32)
-#define DSP_EXPORT __declspec(dllexport)
-#else
-#define DSP_EXPORT __attribute__((visibility("default")))
-#endif
-
-void fft(std::vector<std::complex<double>>& a) {
+static void fft(std::vector<std::complex<double>>& a) {
     int n = a.size();
     for (int i = 1, j = 0; i < n; i++) {
         int bit = n >> 1;
@@ -38,14 +31,9 @@ void fft(std::vector<std::complex<double>>& a) {
     }
 }
 
-extern "C" DSP_EXPORT double processAudioBuffer(
-    double* buffer, 
-    int length, 
-    int sampleRate,
-    int drumType,
-    double targetHz
-) {
-    if (buffer == nullptr || length < 2048 || sampleRate <= 0) return 0.0;
+static double detect(const double* buffer, int length, int drumType) {
+    constexpr int sampleRate = 22050;
+    if (buffer == nullptr || length < 2048) return 0.0;
 
     // 1. Achar o Onset (janela de 256 amostras para precisão)
     int onsetIndex = 0;
@@ -80,8 +68,7 @@ extern "C" DSP_EXPORT double processAudioBuffer(
     for(int i=0;i<128;i++) top=std::max(top,std::abs(fftData[i]));
     for(int i=0;i<128;i++) bins[i]=std::sqrt(std::abs(fftData[i])/top);
 
-    // 4. A faixa física da peça limita a busca. O alvo orienta apenas a escolha
-    // entre picos plausíveis; não deve ocultar uma afinação distante.
+    // 4. Busca limitada à faixa da peça, independente da referência.
     double minFreq = 40.0, maxFreq = 300.0;
     if (drumType == 0) { minFreq = 140.0; maxFreq = 260.0; }
     if (drumType == 1) { minFreq = 40.0;  maxFreq = 110.0; }
@@ -115,23 +102,6 @@ extern "C" DSP_EXPORT double processAudioBuffer(
     // Exige que o pico escolhido, e não um pico fora da faixa, seja tonal.
     if (globalMeanMag <= 0.0 || maxMag < tonalRatio * globalMeanMag) return 0.0;
 
-    // Se houver vários picos relevantes, use o alvo para desempatar. Um pico
-    // isolado longe do alvo permanece válido (por exemplo 95 Hz, alvo 65 Hz).
-    if (std::isfinite(targetHz) && targetHz > 0.0) {
-        const double minCandidateRatio = 0.25;
-        double bestDistance = std::abs(peakBin * binWidth - targetHz);
-        for (int i = minBin; i <= maxBin && i < halfBins; i++) {
-            const double m = std::abs(fftData[i]);
-            if (m < minCandidateRatio * maxMag || m < tonalRatio * globalMeanMag) continue;
-            if (m < std::abs(fftData[i - 1]) || m < std::abs(fftData[i + 1])) continue;
-            const double distance = std::abs(i * binWidth - targetHz);
-            if (distance < bestDistance) {
-                peakBin = i;
-                bestDistance = distance;
-            }
-        }
-    }
-
     // 6. Interpolação Parabólica
     double refinedBin = peakBin;
     if (peakBin > 0 && peakBin < fftSize / 2 - 1) {
@@ -157,13 +127,7 @@ Java_io_github_marcoferrera_drums_MainActivity_spectrum(JNIEnv* env,jclass){
     env->SetFloatArrayRegion(result,0,128,values);
     return result;
 }
-#endif
 
-static double detect(double* x,int n,int type){
-    return processAudioBuffer(x,n,22050,type,0);
-}
-#ifdef __ANDROID__
-#include <jni.h>
 extern "C" JNIEXPORT jdouble JNICALL
 Java_io_github_marcoferrera_drums_MainActivity_measure(JNIEnv* env,jclass,jshortArray data,jint type){
     int n=env->GetArrayLength(data);

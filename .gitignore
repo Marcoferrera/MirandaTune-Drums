@@ -5,3 +5,17 @@ local.properties
 *.p12
 .idea/
 .cxx/
+
+*.keystore
+*.apk
+*.aab
+*.idsig
+*.iml
+*.log
+*.o
+*.so
+/test
+/test.exe
+.externalNativeBuild/
+.DS_Store
+Thumbs.db
