@@ -1,0 +1,52 @@
+name: Teste de abertura
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: Execução Android com o APK de teste
+        required: true
+permissions:
+  contents: read
+  actions: read
+jobs:
+  emulator:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.build }}
+          name: MirandaTune-Drums
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Acesso ao acelerador do emulador
+        run: sudo setfacl -m u:$USER:rw /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: default
+          profile: pixel_6
+          disable-animations: true
+          script: |
+            adb install -g apk/debug/MirandaTune-Drums-debug.apk
+            adb shell wm size 1080x2160
+            adb shell am start -W -n io.github.marcoferrera.drums/.MainActivity
+            sleep 3
+            adb shell pidof io.github.marcoferrera.drums
+            adb exec-out screencap -p > tela.png
+            adb shell input tap 95 150
+            sleep 1
+            adb exec-out screencap -p > sobre.png
+            adb shell input keyevent 4
+            adb shell input tap 540 1300
+            sleep 1
+            adb exec-out screencap -p > opcoes.png
+            adb shell pidof io.github.marcoferrera.drums
+      - uses: actions/upload-artifact@v4
+        with:
+          name: telas
+          path: '*.png'
+
