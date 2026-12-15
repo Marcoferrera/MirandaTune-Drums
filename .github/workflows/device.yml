@@ -37,6 +37,12 @@ jobs:
             sleep 3
             adb shell pidof io.github.marcoferrera.drums
             adb exec-out screencap -p > tela.png
+            adb shell input tap 540 1550
+            sleep 1
+            adb exec-out screencap -p > referencia.png
+            sleep 3
+            adb logcat -d -s MirandaTune | grep "Referência concluída"
+            adb exec-out screencap -p > retorno.png
             adb shell input tap 95 150
             sleep 1
             adb exec-out screencap -p > sobre.png

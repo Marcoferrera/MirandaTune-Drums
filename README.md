@@ -10,6 +10,8 @@ Abra o APK no celular para instalar. Se o Android pedir autorização, permita a
 
 ## Como afinar
 
+Toque em **Ouvir referência** para escutar a nota selecionada por dois segundos. A reprodução usa o volume de mídia e a saída de áudio ativa do Android. Um novo toque interrompe o som. O microfone volta a captar automaticamente após a referência.
+
 Deslize para escolher a peça e toque em **Ref.** para definir uma nota ou frequência. Bata no centro da pele. Verde indica até 2 Hz de desvio. Toque na frequência para abrir o espectro ou no resultado para consultar o guia.
 
 O detector procura o pico dominante na faixa da peça, independentemente do alvo. Uma janela de 4.608 amostras avança em passos de 1.024. A análise usa até 4.096 amostras com janela de Hann e FFT de 8.192 pontos. O pico pode corresponder a um harmônico. Para conferir, abafe as outras peças e compare dez batidas por peça com uma referência externa.

@@ -37,7 +37,7 @@ public final class MainActivity extends Activity {
     }
     void changed(){reset();start();}
     void info(){
-        new AlertDialog.Builder(this).setTitle("MirandaTune Drums · 1.0.1")
+        new AlertDialog.Builder(this).setTitle("MirandaTune Drums · 1.0.2")
             .setMessage("Afinador offline de código aberto.\n\nO microfone é usado apenas para medir o som em memória. Nenhum áudio é salvo ou enviado. As preferências ficam no aparelho.\n\n"+help()+"\n\n© 2026 Marcos Aurelio Ferreira Miranda · MIT")
             .setPositiveButton("Fechar",null).show();
     }
@@ -57,7 +57,7 @@ public final class MainActivity extends Activity {
         }).setNegativeButton("Cancelar",null).show();
     }
     @Override public void onCreate(Bundle b){
-        super.onCreate(b);
+        super.onCreate(b);setVolumeControlStream(AudioManager.STREAM_MUSIC);
         prefs=getSharedPreferences("local",MODE_PRIVATE);
         view=new Panel(this);load();setContentView(view);reset();
         if(!allowed())requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},7);
@@ -88,7 +88,8 @@ public final class MainActivity extends Activity {
             if(mic.getRecordingState()!=AudioRecord.RECORDSTATE_RECORDING)throw new IllegalStateException();
             short[] data=new short[WINDOW];int filled=0;
             while(generation==token){
-                int count=mic.read(data,filled,Math.min(512,WINDOW-filled));
+                int count=mic.read(data,filled,Math.min(512,WINDOW-filled),AudioRecord.READ_NON_BLOCKING);
+                if(count==0){SystemClock.sleep(8);continue;}
                 if(count<=0)throw new IllegalStateException();
                 filled+=count;
                 if(filled<WINDOW)continue;
@@ -104,28 +105,80 @@ public final class MainActivity extends Activity {
         }finally{if(mic!=null)mic.release();}
     }
     void play(double f){
-        if(playing)return;
-        playing=true;int token=++generation;reset();state="Tocando referência…";
+        if(playing || !active)return;
+        AudioManager audio=getSystemService(AudioManager.class);
+        if(audio!=null && (audio.isStreamMute(AudioManager.STREAM_MUSIC)
+                || audio.getStreamVolume(AudioManager.STREAM_MUSIC)==0)){
+            Toast.makeText(this,"Aumente o volume de mídia para ouvir a referência.",Toast.LENGTH_LONG).show();
+            return;
+        }
+        playing=true;
+        int token=++generation;
+        reset();
+        state="Preparando referência…";
         worker.execute(()->{
-            AudioTrack tr=null;
-            try{
-                short[] samples=new short[RATE];
-                for(int i=0;i<RATE;i++){
-                    double phase=2*Math.PI*f*i/RATE;
-                    samples[i]=(short)((Math.sin(phase)+.26*Math.sin(2*phase))*11000*Math.min(1,i/180.)*Math.exp(-4.*i/RATE));
+            boolean done=false;
+            for(int rate:new int[]{48000,44100}){
+                if(token!=generation)return;
+                try{
+                    streamTone(f,rate,token);
+                    done=true;
+                    break;
+                }catch(RuntimeException e){
+                    android.util.Log.w("MirandaTune","Saída de mídia indisponível a "+rate+" Hz",e);
                 }
-                tr=new AudioTrack.Builder().setAudioFormat(new AudioFormat.Builder().setSampleRate(RATE)
-                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
-                    .setBufferSizeInBytes(2*RATE).setTransferMode(AudioTrack.MODE_STATIC).build();
-                tr.write(samples,0,RATE);tr.play();
-                for(int i=0;i<24&&token==generation;i++)SystemClock.sleep(50);
-            }catch(RuntimeException ex){
-                runOnUiThread(()->Toast.makeText(this,"Áudio indisponível",Toast.LENGTH_SHORT).show());
-            }finally{
-                if(tr!=null)tr.release();
-                runOnUiThread(()->{if(token==generation){playing=false;start();}});
             }
+            boolean success=done;
+            // Não analisar o fim da nota ou o eco como se fossem uma batida.
+            view.postDelayed(()->{
+                if(token!=generation)return;
+                playing=false;
+                if(!success)Toast.makeText(this,"Não foi possível tocar. Confira a saída de mídia e tente novamente.",Toast.LENGTH_LONG).show();
+                start();
+            },250);
         });
+    }
+    void streamTone(double f,int rate,int token){
+        short[] pcm=ReferenceTone.render(f,rate);
+        int channel=AudioFormat.CHANNEL_OUT_MONO,encoding=AudioFormat.ENCODING_PCM_16BIT;
+        int min=AudioTrack.getMinBufferSize(rate,channel,encoding);
+        if(min<=0)throw new IllegalStateException("Formato de áudio incompatível");
+        AudioTrack tr=new AudioTrack.Builder()
+            .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+            .setAudioFormat(new AudioFormat.Builder().setSampleRate(rate)
+                .setChannelMask(channel).setEncoding(encoding).build())
+            .setBufferSizeInBytes(Math.max(min,rate/5))
+            .setTransferMode(AudioTrack.MODE_STREAM).build();
+        try{
+            if(tr.getState()!=AudioTrack.STATE_INITIALIZED)throw new IllegalStateException("Saída indisponível");
+            int written=0,head=0;
+            long last=SystemClock.elapsedRealtime();
+            boolean started=false;
+            while(token==generation && head<pcm.length){
+                if(written<pcm.length){
+                    int n=tr.write(pcm,written,pcm.length-written,AudioTrack.WRITE_NON_BLOCKING);
+                    if(n<0)throw new IllegalStateException("Erro de escrita "+n);
+                    written+=n;
+                    if(!started && written>0){tr.play();started=true;}
+                }
+                int next=tr.getPlaybackHeadPosition();
+                if(next>head){
+                    if(head==0)runOnUiThread(()->{
+                        if(token==generation){state="Tocando "+fmt(f);view.invalidate();}
+                    });
+                    head=next;
+                    last=SystemClock.elapsedRealtime();
+                }else if(SystemClock.elapsedRealtime()-last>1500){
+                    throw new IllegalStateException("Reprodução interrompida");
+                }
+                SystemClock.sleep(8);
+            }
+            if(head>=pcm.length && (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)
+                android.util.Log.i("MirandaTune","Referência concluída: "+pcm.length+" amostras");
+        }finally{
+            tr.release();
+        }
     }
     class Panel extends View {
         Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -161,6 +214,7 @@ public final class MainActivity extends Activity {
             if(e.getAction()==MotionEvent.ACTION_UP){
                 performClick();
                 if(y<.095&&x<.22)info();
+                else if(y>=.69 && y<.8){if(playing){playing=false;start();}else play(targets[selected]);}
                 else if(!allowed())requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},7);
                 else if(state.startsWith("Falha"))start();
                 else if(!playing)tap(x,y,x-x0);
@@ -206,7 +260,7 @@ public final class MainActivity extends Activity {
         v.text(c,frequency>0?note((int)Math.round(midi(frequency))):"––",.31f,.625f,17,GRAY,.17f);
         v.box(c,.599f,.625f,.36f,.048f,20,CARD);
         v.text(c,"Ref. "+fmt(targets[selected]),.599f,.625f,14,BLUE,.33f);
-        v.text(c,"▷   Ouvir referência",.5f,.737f,16,BLUE,.85f);
+        v.text(c,playing?"■   Parar referência":"▷   Ouvir referência",.5f,.737f,16,BLUE,.85f);
         v.box(c,.5f,.85f,.76f,.082f,32,color==GRAY?CARD:color);
         v.text(c,state,.5f,.85f,17,color==GRAY?GRAY:BG,.71f);
         v.text(c,"Ajustar resposta",.5f,.94f,13,GRAY,.7f);
@@ -220,7 +274,7 @@ public final class MainActivity extends Activity {
             part=types[selected];prefs.edit().putInt("drum",selected).apply();changed();
         }else if(y<.592)showSpectrum();
         else if(y<.69)reference();
-        else if(y<.8)play(targets[selected]);
+
         else if(y>.9)choose("Duração da leitura",new String[]{"Curta · 1 s","Normal · 3,5 s","Longa · 8 s"},prefs.getInt("hold",1),i->prefs.edit().putInt("hold",i).apply());
         else guide(0);
     }
