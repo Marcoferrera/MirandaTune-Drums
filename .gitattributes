@@ -1,0 +1,6 @@
+* text=auto
+*.png binary
+*.java text eol=lf
+*.cpp text eol=lf
+*.yml text eol=lf
+*.md text eol=lf

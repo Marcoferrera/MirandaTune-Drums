@@ -1,0 +1,27 @@
+name: Problema de afinação ou áudio
+description: Informe as condições para reproduzir o problema, sem dados pessoais.
+body:
+  - type: markdown
+    attributes:
+      value: Não envie gravações, números de série ou outros dados pessoais.
+  - type: input
+    id: environment
+    attributes:
+      label: Versão do app, modelo e versão do Android
+      description: Confira a versão do app em Sobre.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Passos e condições
+      description: Indique peça, alvo em Hz, ambiente, intensidade da batida e saída de mídia.
+    validations:
+      required: true
+  - type: textarea
+    id: observation
+    attributes:
+      label: O que era esperado e o que aconteceu?
+      description: Se possível, indique a referência independente, a leitura do app e quantas vezes o problema ocorreu.
+    validations:
+      required: true
