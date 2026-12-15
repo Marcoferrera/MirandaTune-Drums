@@ -13,17 +13,17 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 14
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8.0.2
         with:
           github-token: ${{ github.token }}
           run-id: ${{ inputs.build }}
           name: MirandaTune-Drums
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4.0.4
         with:
           packages: platform-tools
       - name: Acesso ao acelerador do emulador
         run: sudo setfacl -m u:$USER:rw /dev/kvm
-      - uses: reactivecircus/android-emulator-runner@v2
+      - uses: reactivecircus/android-emulator-runner@v2.38.0
         with:
           api-level: 35
           arch: x86_64
@@ -51,8 +51,7 @@ jobs:
             sleep 1
             adb exec-out screencap -p > opcoes.png
             adb shell pidof io.github.marcoferrera.drums
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: telas
           path: '*.png'
-
